@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="ar" dir="ltr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Couples Routine Challenge</title>
+    <!-- تضمين المكتبات اللازمة عبر CDN -->
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- استيراد Firebase -->
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore-compat.js"></script>
+</head>
+<body class="bg-white">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        // --- إعدادات Firebase (يجب تعبئتها من Firebase Console) ---
+        const firebaseConfig = {
+            apiKey: "YOUR_API_KEY",
+            authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
+            projectId: "YOUR_PROJECT_ID",
+            storageBucket: "YOUR_PROJECT_ID.appspot.com",
+            messagingSenderId: "YOUR_SENDER_ID",
+            appId: "YOUR_APP_ID"
+        };
+
+        // تهيئة Firebase
+        if (!firebase.apps.length) {
+            firebase.initializeApp(firebaseConfig);
+        }
+        const auth = firebase.auth();
+        const db = firebase.firestore();
+        const appId = "my-routine-app-unique-id"; // اختر أي اسم فريد هنا
+
+        // مكونات الأيقونات SVG
+        const HeartIcon = ({ filled }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill={filled ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg>
+        );
+        const TrophyIcon = ({ active }) => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={active ? "text-yellow-500 animate-pulse" : "text-slate-300"}><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
+        );
+        const MedalIcon = () => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M7.21 15 2.66 7.14a2 2 0 0 1 .13-2.2L4.4 2.8A2 2 0 0 1 6 2h12a2 2 0 0 1 1.6.8l1.6 2.14a2 2 0 0 1 .14 2.2L16.79 15"/><circle cx="12" cy="15" r="5"/></svg>
+        );
+        const GiftIcon = () => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5C11 3 12 8 12 8s1-5 4.5-5a2.5 2.5 0 0 1 0 5"/></svg>
+        );
+        const GhostIcon = () => (
+            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 10h.01"/><path d="M15 10h.01"/><path d="M12 2a8 8 0 0 0-8 8v12l3-3 2.5 2.5L12 19l2.5 2.5L17 19l3 3V10a8 8 0 0 0-8-8z"/></svg>
+        );
+
+        // --- الثوابت ---
+        const COMMON_FIXED_TASKS = ["الاستيقاظ في السادسة صباحا", "ترتيب الفراش", "صلاه الفجر في موعدها", "لعب رياضة", "نشر الغسيل وإزاله الغسيل وترتيبه"];
+        const AHMAD_SPECIFIC_TASKS = ["ترتيب المطبخ", "تكنيس غرفة النوم وترتيبها", "تكنيس غرفه المكتب وترتيبها"];
+        const DOAA_SPECIFIC_TASKS = ["الصالون", "الحمام في الطابق الثاني", "الجيم", "وضع وجبة غسيل"];
+
+        function App() {
+            const [user, setUser] = React.useState(null);
+            const [routineData, setRoutineData] = React.useState({
+                p1: { name: "Ahmad", tasks: [], points: 0 },
+                p2: { name: "Doaa", tasks: [], points: 0 },
+                wins: { p1: 0, p2: 0 },
+                stakes: { reward: "", punishment: "" }
+            });
+            const [loading, setLoading] = React.useState(true);
+            const [activeReaction, setActiveReaction] = React.useState(null); 
+            const prevP1Points = React.useRef(null);
+            const prevP2Points = React.useRef(null);
+
+            const GIF_CONFIG = {
+                male_won_p1: { original: "https://mrcufoxqeixftcnuqrhl.supabase.co/storage/v1/object/sign/daily%20routine/male01.gif?token=...", fallback: "https://media.giphy.com/media/v1.Y2lkPTc5MGI3NjExOHV0dnl3ZmN0bmV0dmV0dmV0dmV0dmV0dmV0dmV0dmV0dmV0dmV0JmVwPXYxX2ludGVybmFsX2dpZl9ieV9pZCZjdD1n/K77qJ0T9m7bX2/giphy.gif" },
+                male_won_p2: { original: "https://mrcufoxqeixftcnuqrhl.supabase.co/storage/v1/object/sign/daily%20routine/male02.gif?token=...", fallback: "https://media.tenor.com/D_8YqP1i7-oAAAAi/love-mocha.gif" },
+                female_won_p1: { original: "https://mrcufoxqeixftcnuqrhl.supabase.co/storage/v1/object/sign/daily%20routine/female002.gif?token=...", fallback: "https://media.giphy.com/media/v1.Y2lkPTc5MGI3NjExOHV0dnl3ZmN0bmV0dmV0dmV0dmV0dmV0dmV0dmV0dmV0dmV0dmV0JmVwPXYxX2ludGVybmFsX2dpZl9ieV9pZCZjdD1n/L8GpxYvKJR1YpCl3Y0/giphy.gif" },
+                female_won_p2: { original: "https://mrcufoxqeixftcnuqrhl.supabase.co/storage/v1/object/sign/daily%20routine/female001.gif?token=...", fallback: "https://media.tenor.com/t7V0nK9f-9MAAAAi/abra%C3%A7ourso-hug.gif" }
+            };
+
+            const calculateProgress = (tasks) => {
+                if (tasks.length === 0) return 0;
+                const completedCount = tasks.filter(t => t.completed).length;
+                return Math.round((completedCount / tasks.length) * 100);
+            };
+
+            React.useEffect(() => {
+                auth.signInAnonymously().then(({ user }) => {
+                    setUser(user);
+                    setLoading(false);
+                });
+            }, []);
+
+            React.useEffect(() => {
+                if (!user) return;
+                const docRef = db.collection('routines').doc(appId);
+                const unsubscribe = docRef.onSnapshot((snapshot) => {
+                    if (snapshot.exists) {
+                        const data = snapshot.data();
+                        if (prevP1Points.current !== null && data.p1.points > prevP1Points.current) {
+                            setActiveReaction('p1'); setTimeout(() => setActiveReaction(null), 6000);
+                        } else if (prevP2Points.current !== null && data.p2.points > prevP2Points.current) {
+                            setActiveReaction('p2'); setTimeout(() => setActiveReaction(null), 6000);
+                        }
+                        prevP1Points.current = data.p1.points;
+                        prevP2Points.current = data.p2.points;
+                        setRoutineData(data);
+                    } else {
+                        // تهيئة أولية
+                        const ahmadFixed = [...COMMON_FIXED_TASKS, ...AHMAD_SPECIFIC_TASKS].map(t => ({ id: Math.random().toString(36), text: t, completed: false, isFixed: true }));
+                        const doaaFixed = [...COMMON_FIXED_TASKS, ...DOAA_SPECIFIC_TASKS].map(t => ({ id: Math.random().toString(36), text: t, completed: false, isFixed: true }));
+                        docRef.set({ p1: { name: "Ahmad", tasks: ahmadFixed, points: 0 }, p2: { name: "Doaa", tasks: doaaFixed, points: 0 }, wins: { p1: 0, p2: 0 }, stakes: { reward: "", punishment: "" } });
+                    }
+                });
+                return () => unsubscribe();
+            }, [user]);
+
+            const updateCloud = async (newData) => {
+                if (!user) return;
+                await db.collection('routines').doc(appId).set(newData);
+            };
+
+            const handleAdd = (partnerKey, isFixed, taskText) => {
+                const updatedData = { ...routineData };
+                updatedData[partnerKey].tasks.push({ id: Date.now().toString(), text: taskText, completed: false, isFixed: isFixed });
+                updatedData[partnerKey].points = calculateProgress(updatedData[partnerKey].tasks);
+                updateCloud(updatedData);
+            };
+
+            const toggleTask = (partnerKey, taskId) => {
+                const updatedData = JSON.parse(JSON.stringify(routineData));
+                const task = updatedData[partnerKey].tasks.find(t => t.id === taskId);
+                if (task) {
+                    task.completed = !task.completed;
+                    updatedData[partnerKey].points = calculateProgress(updatedData[partnerKey].tasks);
+                    updateCloud(updatedData);
+                }
+            };
+
+            const endDay = () => {
+                const updatedData = JSON.parse(JSON.stringify(routineData));
+                if (updatedData.p1.points > updatedData.p2.points) updatedData.wins.p1++;
+                else if (updatedData.p2.points > updatedData.p1.points) updatedData.wins.p2++;
+                
+                const reset = (p) => {
+                    updatedData[p].tasks = updatedData[p].tasks.filter(t => t.isFixed).map(t => ({ ...t, completed: false }));
+                    updatedData[p].points = calculateProgress(updatedData[p].tasks);
+                };
+                reset('p1'); reset('p2');
+                updatedData.stakes = { reward: "", punishment: "" };
+                updateCloud(updatedData);
+            };
+
+            if (loading) return <div className="h-screen flex items-center justify-center text-pink-500 animate-bounce"><HeartIcon filled /></div>;
+
+            return (
+                <div className="min-h-screen bg-white p-4 md:p-8 font-sans text-slate-800" dir="ltr">
+                    <div className="max-w-6xl mx-auto">
+                        <header className="text-center mb-10">
+                            <h1 className="text-3xl md:text-5xl font-bold text-slate-900 mb-6">Routine Challenge</h1>
+                            <div className="inline-flex items-center gap-6 bg-slate-50 px-8 py-3 rounded-full border shadow-sm">
+                                <div className="text-blue-500 font-bold">{routineData.p1.name} <span className="bg-blue-500 text-white px-3 py-1 rounded-full ml-2">{routineData.wins.p1}</span></div>
+                                <div className="text-slate-300">vs</div>
+                                <div className="text-pink-500 font-bold">{routineData.p2.name} <span className="bg-pink-500 text-white px-3 py-1 rounded-full ml-2">{routineData.wins.p2}</span></div>
+                            </div>
+                        </header>
+
+                        <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 relative mb-20">
+                            <Column partner="p1" data={routineData.p1} color="blue" onToggle={toggleTask} onAdd={handleAdd} reaction={activeReaction === 'p1' ? GIF_CONFIG.male_won_p1 : (activeReaction === 'p2' ? GIF_CONFIG.female_won_p1 : null)} />
+                            <Column partner="p2" data={routineData.p2} color="pink" onToggle={toggleTask} onAdd={handleAdd} reaction={activeReaction === 'p1' ? GIF_CONFIG.male_won_p2 : (activeReaction === 'p2' ? GIF_CONFIG.female_won_p2 : null)} />
+                        </div>
+
+                        <div className="text-center">
+                            <button onClick={endDay} className="px-12 py-5 bg-slate-900 text-white rounded-full shadow-xl hover:scale-105 transition-all font-bold">End Day & Reset</button>
+                        </div>
+                    </div>
+                </div>
+            );
+        }
+
+        function Column({ partner, data, color, onToggle, onAdd, reaction }) {
+            const [input, setInput] = React.useState("");
+            const isPink = color === 'pink';
+            return (
+                <div className="relative flex flex-col h-full p-8 rounded-[2.5rem] bg-slate-50 border shadow-inner">
+                    {reaction && (
+                        <div className="absolute -top-40 left-1/2 -translate-x-1/2 z-[1000] animate-bounce">
+                            <img src={reaction.original} onError={(e) => e.target.src = reaction.fallback} className="w-48 h-48 rounded-full border-4 border-white shadow-2xl object-cover aspect-square" />
+                        </div>
+                    )}
+                    <div className="flex justify-between items-center mb-8">
+                        <h3 className={`text-3xl font-bold ${isPink ? 'text-pink-600' : 'text-blue-600'}`}>{data.name}</h3>
+                        <div className="bg-white px-4 py-2 rounded-2xl shadow-sm font-black">{data.points}%</div>
+                    </div>
+                    <div className="flex flex-col gap-3 mb-8 text-sm">
+                        <input type="text" value={input} onChange={(e) => setInput(e.target.value)} placeholder="New task..." className="p-4 rounded-2xl outline-none shadow-sm focus:ring-2 focus:ring-slate-200" />
+                        <div className="flex gap-2">
+                            <button onClick={() => {onAdd(partner, false, input); setInput("");}} className={`flex-1 py-3 rounded-2xl text-white font-bold ${isPink ? 'bg-pink-500' : 'bg-blue-500'}`}>+ Task</button>
+                            <button onClick={() => {onAdd(partner, true, input); setInput("");}} className="flex-1 py-3 rounded-2xl bg-slate-800 text-white font-bold">+ Habit</button>
+                        </div>
+                    </div>
+                    <div className="flex-1 space-y-4 overflow-y-auto max-h-[500px]">
+                        {data.tasks.map(t => (
+                            <div key={t.id} className={`flex items-center gap-4 p-5 bg-white rounded-3xl shadow-sm ${t.completed ? 'opacity-50' : ''}`}>
+                                <button onClick={() => onToggle(partner, t.id)} className={t.completed ? 'text-green-500' : 'text-slate-200'}>
+                                    <svg width="32" height="32" viewBox="0 0 24 24" fill={t.completed ? "currentColor" : "none"} stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4" stroke={t.completed ? "white" : "currentColor"}/></svg>
+                                </button>
+                                <div className="flex-1">
+                                    <div className={t.completed ? 'line-through text-slate-400' : ''}>{t.text}</div>
+                                    {t.isFixed && <div className="text-[10px] text-slate-300 font-bold uppercase">Daily Habit</div>}
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
